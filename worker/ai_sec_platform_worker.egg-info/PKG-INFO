@@ -1,0 +1,9 @@
+Metadata-Version: 2.4
+Name: ai-sec-platform-worker
+Version: 0.1.0
+Summary: AI security evaluation worker
+Requires-Python: >=3.11
+Requires-Dist: sqlalchemy>=2.0.30
+Requires-Dist: pydantic>=2.8.0
+Requires-Dist: pydantic-settings>=2.3.0
+Requires-Dist: pytest>=8.2.0

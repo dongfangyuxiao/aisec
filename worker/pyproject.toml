@@ -1,0 +1,18 @@
+[project]
+name = "ai-sec-platform-worker"
+version = "0.1.0"
+description = "AI security evaluation worker"
+requires-python = ">=3.11"
+dependencies = [
+  "sqlalchemy>=2.0.30",
+  "pydantic>=2.8.0",
+  "pydantic-settings>=2.3.0",
+  "pytest>=8.2.0"
+]
+
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["worker", "worker.adapters", "worker.normalizers"]
