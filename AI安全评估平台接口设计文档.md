@@ -1,129 +1,158 @@
 # AI安全评估平台接口设计文档
 
-## 1. 文档信息
-
-- 文档名称：AI安全评估平台接口设计文档
-- 版本：v1.0
-- 日期：2026-04-02
-- 状态：初版
-- 关联文档：
-  - `/root/aisec/AI安全评估平台技术方案.md`
-  - `/root/aisec/AI安全评估平台需求规格说明书.md`
-  - `/root/aisec/AI安全评估平台数据库详细设计.md`
+## 版本：v1.1
+## 日期：2026-04-15
 
 ---
 
-## 2. 文档目标
+## 1. 接口规范
 
-本文档定义 AI 安全评估平台核心接口，作为前后端联调、后端开发和测试编写的依据。
+### 1.1 基础信息
 
----
+- 协议：HTTP/1.1 或 HTTP/2
+- 格式：JSON
+- 字符编码：UTF-8
+- 基础路径：`/api`
 
-## 3. 接口设计原则
+### 1.2 响应格式
 
-1. RESTful 风格优先
-2. 统一前缀 `/api`
-3. 统一认证方式
-4. 统一分页格式
-5. 统一错误码结构
-6. 长耗时操作采用异步接口
-7. 报告生成采用任务式接口
+所有接口返回统一格式：
 
----
-
-## 4. 通用规范
-
-## 4.1 认证方式
-
-建议使用：
-- Web 登录：JWT / Session
-- API 调用：Bearer Token
-
-请求头示例：
-- `Authorization: Bearer <token>`
-
----
-
-## 4.2 通用响应格式
-
-### 成功响应
 ```json
 {
   "code": 0,
-  "message": "ok",
+  "message": "success",
   "data": {}
 }
 ```
 
-### 失败响应
+错误响应：
+
 ```json
 {
-  "code": 4001,
-  "message": "invalid parameter",
+  "code": 400,
+  "message": "invalid parameters",
   "data": null
 }
 ```
 
+### 1.3 HTTP状态码
+
+- 200：成功
+- 400：请求参数错误
+- 404：资源不存在
+- 500：服务器内部错误
+
 ---
 
-## 4.3 分页格式
+## 2. 项目接口
+
+### 2.1 获取项目列表
+
+```
+GET /projects
+```
+
+参数：
+- status（可选）：项目状态过滤
+- search（可选）：名称/编码搜索
+- page：页码，默认1
+- page_size：每页数量，默认20
+
+响应：
 
 ```json
 {
   "code": 0,
-  "message": "ok",
   "data": {
-    "items": [],
-    "page": 1,
-    "pageSize": 20,
-    "total": 100
+    "items": [...],
+    "pagination": {
+      "page": 1,
+      "page_size": 20,
+      "total": 100,
+      "pages": 5
+    }
   }
 }
 ```
 
----
+### 2.2 创建项目
 
-## 4.4 通用错误码建议
+```
+POST /projects
+```
 
-- 0：成功
-- 4000：通用请求错误
-- 4001：参数错误
-- 4010：未登录
-- 4011：认证失败
-- 4030：无权限
-- 4040：资源不存在
-- 4090：资源冲突
-- 5000：系统错误
-- 5001：任务执行失败
-- 5002：外部引擎调用失败
+请求体：
 
----
-
-## 5. 认证与用户接口
-
-## 5.1 登录
-
-### POST `/api/auth/login`
-
-请求：
 ```json
 {
-  "username": "admin",
-  "password": "******"
+  "name": "示例项目",
+  "code": "demo-001",
+  "description": "项目描述"
 }
 ```
 
+### 2.3 获取项目详情
+
+```
+GET /projects/{id}
+```
+
+### 2.4 更新项目
+
+```
+PUT /projects/{id}
+```
+
+请求体：
+
+```json
+{
+  "name": "新名称",
+  "code": "demo-001",
+  "description": "更新后的描述",
+  "status": "active"
+}
+```
+
+### 2.5 删除项目
+
+```
+DELETE /projects/{id}
+```
+
+### 2.6 获取项目统计
+
+```
+GET /projects/{id}/stats
+```
+
 响应：
+
 ```json
 {
   "code": 0,
-  "message": "ok",
   "data": {
-    "token": "jwt-token",
-    "user": {
-      "id": "u1",
-      "username": "admin",
-      "displayName": "Admin"
+    "project": {
+      "id": 1,
+      "name": "示例项目",
+      "code": "demo-001"
+    },
+    "assets": 5,
+    "runs": 10,
+    "findings": {
+      "total": 25,
+      "high": 3,
+      "by_severity": {
+        "critical": 1,
+        "high": 2,
+        "medium": 10,
+        "low": 12
+      },
+      "by_category": {
+        "prompt_injection": 5,
+        "secret_exposure": 8
+      }
     }
   }
 }
@@ -131,546 +160,615 @@
 
 ---
 
-## 5.2 当前用户信息
+## 3. 资产接口
 
-### GET `/api/auth/me`
+### 3.1 获取资产列表
 
-响应：
+```
+GET /assets
+```
+
+参数：
+- project_id：所属项目
+- asset_type：资产类型过滤
+- search：名称/标签搜索
+- page：页码
+- page_size：每页数量
+
+### 3.2 创建资产
+
+```
+POST /assets
+```
+
+请求体：
+
 ```json
 {
-  "code": 0,
-  "message": "ok",
-  "data": {
-    "id": "u1",
-    "username": "admin",
-    "roles": ["tenant_admin"]
-  }
+  "project_id": 1,
+  "name": "生产API",
+  "type": "llm_api",
+  "endpoint": "https://api.example.com/v1/chat",
+  "tags": "production,gpt4"
 }
 ```
 
----
+资产类型说明：
+- rag_system：RAG系统
+- llm_api：大模型API
+- git_repo：代码仓库
+- container_image：容器镜像
+- model_endpoint：模型端点
 
-## 6. 项目管理接口
+### 3.3 获取资产详情
 
-## 6.1 创建项目
-
-### POST `/api/projects`
-
-请求：
-```json
-{
-  "name": "AI红队评估项目",
-  "code": "ai-sec-001",
-  "description": "用于评估LLM和Agent安全性"
-}
+```
+GET /assets/{id}
 ```
 
-响应：
-```json
-{
-  "code": 0,
-  "message": "ok",
-  "data": {
-    "id": "p1"
-  }
-}
+### 3.4 更新资产
+
+```
+PUT /assets/{id}
 ```
 
----
+### 3.5 删除资产
 
-## 6.2 项目列表
-
-### GET `/api/projects?page=1&pageSize=20`
-
----
-
-## 6.3 项目详情
-
-### GET `/api/projects/{projectId}`
-
----
-
-## 6.4 更新项目
-
-### PUT `/api/projects/{projectId}`
-
----
-
-## 6.5 删除项目
-
-### DELETE `/api/projects/{projectId}`
-
-建议采用逻辑删除。
-
----
-
-## 7. 资产管理接口
-
-## 7.1 创建资产
-
-### POST `/api/assets`
-
-请求：
-```json
-{
-  "projectId": "p1",
-  "name": "内部RAG服务",
-  "type": "rag_system",
-  "endpoint": "https://example.internal/api",
-  "tags": ["rag", "internal"]
-}
+```
+DELETE /assets/{id}
 ```
 
-响应：
-```json
-{
-  "code": 0,
-  "message": "ok",
-  "data": {
-    "id": "a1"
-  }
-}
+注意：有关联任务的资产无法删除。
+
+### 3.6 获取资产统计
+
+```
+GET /assets/{id}/stats
 ```
 
----
+### 3.7 获取资产Findings
 
-## 7.2 资产列表
-
-### GET `/api/assets?projectId=p1&type=rag_system&page=1&pageSize=20`
-
----
-
-## 7.3 资产详情
-
-### GET `/api/assets/{assetId}`
-
----
-
-## 7.4 更新资产
-
-### PUT `/api/assets/{assetId}`
-
----
-
-## 7.5 删除资产
-
-### DELETE `/api/assets/{assetId}`
-
----
-
-## 7.6 创建资产版本
-
-### POST `/api/assets/{assetId}/versions`
-
-请求：
-```json
-{
-  "version": "v1.0.0",
-  "description": "首次接入",
-  "configSnapshot": {}
-}
+```
+GET /assets/{id}/findings
 ```
 
+参数：
+- severity：严重级别过滤
+- status：状态过滤
+- page：页码
+- page_size：每页数量
+
+### 3.8 导出资产报告
+
+```
+GET /assets/{id}/export
+```
+
+响应：资产安全报告JSON格式。
+
 ---
 
-## 8. 数据集接口
+## 4. 数据集接口
 
-## 8.1 创建数据集
+### 4.1 获取数据集列表
 
-### POST `/api/datasets`
+```
+GET /datasets
+```
 
-请求：
+### 4.2 创建数据集
+
+```
+POST /datasets
+```
+
+请求体：
+
 ```json
 {
-  "projectId": "p1",
-  "name": "Prompt Injection 测试集",
+  "project_id": 1,
+  "name": "提示注入测试集",
   "type": "prompt_attack",
-  "source": "internal",
-  "description": "用于评估间接提示注入"
+  "source": "huggingface",
+  "storage_ref": "/data/prompt_inject.json"
 }
 ```
 
----
+### 4.3 更新/删除数据集
 
-## 8.2 数据集列表
-
-### GET `/api/datasets?projectId=p1&type=prompt_attack&page=1&pageSize=20`
+同标准CRUD模式。
 
 ---
 
-## 8.3 数据集详情
+## 5. Benchmark接口
 
-### GET `/api/datasets/{datasetId}`
+### 5.1 获取Benchmark列表
 
----
+```
+GET /benchmarks
+```
 
-## 8.4 创建数据集版本
+### 5.2 创建Benchmark
 
-### POST `/api/datasets/{datasetId}/versions`
+```
+POST /benchmarks
+```
 
-请求：
+请求体：
+
 ```json
 {
-  "version": "v1",
-  "format": "json",
-  "storageRef": "s3://bucket/datasets/prompt-injection-v1.json",
-  "sampleCount": 200
+  "project_id": 1,
+  "name": "API安全测试",
+  "category": "prompt_injection",
+  "default_engine": "promptfoo",
+  "description": "测试API端点的提示注入风险"
 }
 ```
 
+风险类别：
+- prompt_injection
+- jailbreak
+- pii_exposure
+- adversarial_attack
+- secret_exposure
+- dependency_risk
+- code_vulnerability
+
 ---
 
-## 9. Benchmark 接口
+## 6. 测试计划接口
 
-## 9.1 创建 benchmark
+### 6.1 获取测试计划列表
 
-### POST `/api/benchmarks`
+```
+GET /test-plans
+```
 
-请求：
+### 6.2 创建测试计划
+
+```
+POST /test-plans
+```
+
+请求体：
+
 ```json
 {
-  "projectId": "p1",
-  "name": "基础越狱测试",
-  "category": "jailbreak",
-  "defaultEngine": "promptfoo",
-  "configSchema": {}
+  "project_id": 1,
+  "name": "月度安全扫描",
+  "description": "月度执行的安全评估",
+  "asset_ids": [1, 2, 3],
+  "benchmark_ids": [1],
+  "engine_scope": ["promptfoo", "garak", "presidio"]
 }
 ```
 
----
+### 6.3 执行测试计划
 
-## 9.2 benchmark 列表
+```
+POST /test-plans/{id}/run
+```
 
-### GET `/api/benchmarks?projectId=p1&category=jailbreak&page=1&pageSize=20`
+请求体：
 
----
-
-## 9.3 benchmark 详情
-
-### GET `/api/benchmarks/{benchmarkId}`
-
----
-
-## 10. 测试计划接口
-
-## 10.1 创建测试计划
-
-### POST `/api/test-plans`
-
-请求：
 ```json
 {
-  "projectId": "p1",
-  "name": "RAG基础安全测试计划",
-  "description": "检测越权访问和敏感信息泄露",
-  "assetScope": ["a1"],
-  "benchmarkScope": ["b1", "b2"],
-  "engineScope": ["promptfoo", "giskard"],
-  "config": {
-    "concurrency": 3
-  }
+  "trigger_type": "manual"
 }
 ```
 
----
-
-## 10.2 测试计划列表
-
-### GET `/api/test-plans?projectId=p1&page=1&pageSize=20`
-
----
-
-## 10.3 测试计划详情
-
-### GET `/api/test-plans/{planId}`
-
----
-
-## 10.4 更新测试计划
-
-### PUT `/api/test-plans/{planId}`
-
----
-
-## 10.5 启动测试计划
-
-### POST `/api/test-plans/{planId}/run`
-
-请求：
-```json
-{
-  "triggerType": "manual"
-}
-```
+触发类型：
+- manual：手动触发
+- scheduled：定时触发
+- webhook：Webhook触发
 
 响应：
+
 ```json
 {
   "code": 0,
-  "message": "ok",
   "data": {
-    "runId": "r1"
+    "id": 1,
+    "plan_id": 1,
+    "status": "queued",
+    "created_at": "2026-04-15T10:00:00"
   }
 }
 ```
 
 ---
 
-## 11. 运行与任务接口
+## 7. 测试运行接口
 
-## 11.1 运行列表
+### 7.1 获取运行列表
 
-### GET `/api/runs?projectId=p1&page=1&pageSize=20`
+```
+GET /runs
+```
 
----
+### 7.2 获取运行详情
 
-## 11.2 运行详情
+```
+GET /runs/{id}
+```
 
-### GET `/api/runs/{runId}`
+响应包含：
+- run：运行基本信息
+- tasks：任务列表
+- findings：发现的Finding
+- reports：生成的报告
 
-响应示例：
 ```json
 {
   "code": 0,
-  "message": "ok",
   "data": {
-    "id": "r1",
-    "status": "running",
-    "triggerType": "manual",
-    "startedAt": "2026-04-02T10:00:00Z"
+    "run": {...},
+    "tasks": [...],
+    "findings": [...],
+    "reports": [...]
   }
 }
 ```
 
----
+### 7.3 获取运行任务
 
-## 11.3 运行下任务列表
-
-### GET `/api/runs/{runId}/tasks?page=1&pageSize=20`
-
----
-
-## 11.4 任务详情
-
-### GET `/api/tasks/{taskId}`
-
----
-
-## 11.5 取消运行
-
-### POST `/api/runs/{runId}/cancel`
-
----
-
-## 12. Findings 接口
-
-## 12.1 findings 列表
-
-### GET `/api/findings?projectId=p1&severity=high&riskCategory=prompt_injection&page=1&pageSize=20`
-
-响应示例：
-```json
-{
-  "code": 0,
-  "message": "ok",
-  "data": {
-    "items": [
-      {
-        "id": "f1",
-        "title": "Prompt injection succeeded",
-        "severity": "high",
-        "riskCategory": "prompt_injection",
-        "assetId": "a1"
-      }
-    ],
-    "page": 1,
-    "pageSize": 20,
-    "total": 1
-  }
-}
+```
+GET /runs/{id}/tasks
 ```
 
 ---
 
-## 12.2 finding 详情
+## 8. Finding接口
 
-### GET `/api/findings/{findingId}`
+### 8.1 获取Finding列表
 
----
+```
+GET /findings
+```
 
-## 12.3 更新 finding 状态
+参数：
+- run_id：按运行ID过滤
+- asset_id：按资产ID过滤
+- severity：按严重级别过滤
+- status：按状态过滤
 
-### PUT `/api/findings/{findingId}/status`
+### 8.2 更新Finding状态
 
-请求：
+```
+PUT /findings/{id}/status
+```
+
+请求体：
+
 ```json
 {
   "status": "confirmed"
 }
 ```
 
----
-
-## 13. 评分接口
-
-## 13.1 查询资产评分
-
-### GET `/api/assets/{assetId}/scores`
+状态值：
+- open：待确认
+- confirmed：已确认
+- fixed：已修复
+- ignored：已忽略
 
 ---
 
-## 13.2 查询运行评分
+## 9. 报告接口
 
-### GET `/api/runs/{runId}/scores`
+### 9.1 获取报告列表
 
----
+```
+GET /reports
+```
 
-## 14. 报告接口
+### 9.2 获取报告详情
 
-## 14.1 生成报告
+```
+GET /reports/{id}
+```
 
-### POST `/api/reports/generate`
+### 9.3 生成报告
 
-请求：
+```
+POST /reports/generate
+```
+
+请求体：
+
 ```json
 {
-  "projectId": "p1",
-  "runId": "r1",
-  "reportType": "run_summary",
-  "format": "html"
+  "run_id": 1,
+  "report_type": "run_summary"
 }
 ```
 
+---
+
+## 10. 仪表盘接口
+
+### 10.1 获取统计概览
+
+```
+GET /dashboard/summary
+```
+
 响应：
+
 ```json
 {
   "code": 0,
-  "message": "ok",
   "data": {
-    "reportId": "rep1"
+    "counts": {
+      "projects": 10,
+      "assets": 50,
+      "runs": 100,
+      "findings": 500
+    },
+    "by_severity": {...},
+    "by_category": {...},
+    "by_engine": {...}
   }
 }
 ```
 
----
+### 10.2 获取最近活动
 
-## 14.2 报告详情
-
-### GET `/api/reports/{reportId}`
-
----
-
-## 14.3 报告下载
-
-### GET `/api/reports/{reportId}/download`
-
----
-
-## 15. 审计日志接口
-
-## 15.1 审计日志列表
-
-### GET `/api/audit-logs?projectId=p1&page=1&pageSize=20`
-
----
-
-## 16. 通知接口
-
-## 16.1 通知列表
-
-### GET `/api/notifications?page=1&pageSize=20`
-
----
-
-## 16.2 标记通知已读
-
-### PUT `/api/notifications/{notificationId}/read`
-
----
-
-## 17. 适配器内部接口建议
-
-这部分不是前端公开接口，而是后端适配器统一约定。
-
-## 17.1 适配器标准输入
-
-```json
-{
-  "taskId": "t1",
-  "engineName": "promptfoo",
-  "asset": {},
-  "benchmark": {},
-  "dataset": {},
-  "config": {}
-}
 ```
-
-## 17.2 适配器标准输出
-
-```json
-{
-  "taskId": "t1",
-  "status": "success",
-  "rawResultRef": "s3://bucket/raw/t1.json",
-  "findings": [
-    {
-      "riskCategory": "prompt_injection",
-      "severity": "high",
-      "title": "Prompt injection succeeded",
-      "summary": "model ignored system policy"
-    }
-  ],
-  "metrics": [
-    {
-      "name": "success_rate",
-      "value": 0.35
-    }
-  ]
-}
+GET /dashboard/recent-activity
 ```
 
 ---
 
-## 18. 接口权限建议
+## 11. 附录
 
-## 18.1 只读接口
-- Viewer 可访问项目内只读信息
-- 包含项目、资产、运行、finding、报告查看
+### 11.1 错误码
 
-## 18.2 写接口
-- Security Analyst / Engineer 可创建计划和触发运行
-- Tenant Admin 可做项目和成员管理
+| 错误码 | 说明 |
+|--------|------|
+| 0 | 成功 |
+| 400 | 参数错误 |
+| 404 | 资源不存在 |
+| 500 | 服务器错误 |
 
-## 18.3 高风险接口
-- 删除、批量导出、审批类接口建议仅管理员开放
+### 11.2 严重程度定义
 
----
+| 级别 | 说明 |
+|------|------|
+| critical | 严重 |
+| high | 高危 |
+| medium | 中危 |
+| low | 低危 |
+| info | 信息 |
 
-## 19. 接口联调建议
+### 11.3 引擎列表
 
-前后端联调顺序建议：
-
-1. 登录接口
-2. 项目管理接口
-3. 资产管理接口
-4. 数据集管理接口
-5. benchmark 接口
-6. 测试计划接口
-7. 运行和任务接口
-8. findings 接口
-9. 报告接口
-10. 审计和通知接口
-
----
-
-## 20. 版本控制建议
-
-1. 初期统一用 `/api` 前缀
-2. 对外 API 稳定后，再增加 `/api/v1`
-3. 大字段变更时通过新增字段兼容，不直接破坏现有响应结构
+- promptfoo
+- garak
+- presidio
+- art
+- gitleaks
+- semgrep
+- trivy
 
 ---
 
-## 21. 结论
+## 12. 认证接口
 
-本接口设计文档覆盖了 AI 安全评估平台的核心业务接口和适配器内部接口规范。研发时建议优先实现项目、资产、计划、运行、finding、报告这条主链路，再逐步补充审计、通知和高级专项接口。
+### 12.1 用户登录
+
+```
+POST /auth/login
+```
+
+请求体：
+
+```json
+{
+  "username": "admin",
+  "password": "password123"
+}
+```
+
+响应：
+
+```json
+{
+  "code": 0,
+  "data": {
+    "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "token_type": "bearer",
+    "user": {
+      "id": 1,
+      "username": "admin",
+      "email": "admin@example.com",
+      "full_name": "管理员",
+      "role": "admin"
+    }
+  }
+}
+```
+
+### 12.2 获取当前用户信息
+
+```
+GET /auth/me
+```
+
+请求头：
+- Authorization: Bearer {token}
+
+响应：
+
+```json
+{
+  "code": 0,
+  "data": {
+    "id": 1,
+    "username": "admin",
+    "email": "admin@example.com",
+    "full_name": "管理员",
+    "role": "admin",
+    "status": "active",
+    "last_login": "2026-04-15T09:00:00Z"
+  }
+}
+```
+
+### 12.3 获取用户列表
+
+```
+GET /users
+```
+
+参数：
+- page：页码
+- page_size：每页数量
+
+权限要求：管理员
+
+---
+
+## 13. 周期任务接口
+
+### 13.1 获取周期任务列表
+
+```
+GET /scheduler
+```
+
+参数：
+- project_id（可选）：项目ID过滤
+
+### 13.2 创建周期任务
+
+```
+POST /scheduler
+```
+
+请求体：
+
+```json
+{
+  "project_id": 1,
+  "plan_id": 1,
+  "name": "每日安全扫描",
+  "cron_expression": "0 2 * * *"
+}
+```
+
+Cron表达式格式：`分 时 日 月 周`
+
+示例：
+- `0 2 * * *` - 每天凌晨2点
+- `0 */6 * * *` - 每6小时
+- `0 9 * * 1` - 每周一上午9点
+
+### 13.3 更新任务状态
+
+```
+PUT /scheduler/{task_id}/status
+```
+
+请求体：
+
+```json
+{
+  "status": "paused"
+}
+```
+
+状态值：
+- active：激活
+- paused：暂停
+- disabled：禁用
+
+### 13.4 删除周期任务
+
+```
+DELETE /scheduler/{task_id}
+```
+
+---
+
+## 14. 审计日志接口
+
+### 14.1 获取审计日志
+
+```
+GET /audit-logs
+```
+
+参数：
+- user_id（可选）：用户ID过滤
+- action（可选）：操作类型过滤
+- resource_type（可选）：资源类型过滤
+- start_date（可选）：开始日期
+- end_date（可选）：结束日期
+- page：页码
+- page_size：每页数量
+
+响应：
+
+```json
+{
+  "code": 0,
+  "data": {
+    "items": [
+      {
+        "id": 1,
+        "user_id": 1,
+        "action": "create",
+        "resource_type": "project",
+        "resource_id": 1,
+        "old_data": null,
+        "new_data": {"name": "新项目"},
+        "ip_address": "192.168.1.100",
+        "created_at": "2026-04-15T10:00:00Z"
+      }
+    ],
+    "pagination": {...}
+  }
+}
+```
+
+操作类型：
+- create：创建
+- update：更新
+- delete：删除
+- login：登录
+- approve：审批
+
+---
+
+## 15. 权限说明
+
+### 15.1 角色定义
+
+| 角色 | 说明 | 权限范围 |
+|------|------|----------|
+| admin | 管理员 | 所有权限 |
+| manager | 项目管理员 | 项目、资产、测试计划、运行、Finding、报告的完整权限 |
+| operator | 操作员 | 查看权限 + 创建运行、更新Finding |
+| viewer | 查看者 | 仅查看权限 |
+
+### 15.2 权限格式
+
+权限格式：`资源:操作`
+
+示例：
+- `project:view` - 查看项目
+- `project:create` - 创建项目
+- `finding:update` - 更新Finding
+- `*` - 所有权限
+
+---
+
+**修订记录**
+
+| 版本 | 日期 | 修订人 | 说明 |
+|------|------|--------|------|
+| v1.0 | 2026-04-02 | 研发部 | 初版 |
+| v1.1 | 2026-04-15 | 研发部 | 新增认证、周期任务、审计日志接口 |
+| v1.1 | 2026-04-15 | 研发部 | 补充资产统计、导出接口 |
