@@ -1,6 +1,7 @@
 import { Layout, Menu } from 'antd'
 import { Link, Route, Routes, useLocation } from 'react-router-dom'
 
+import AIInfraGuardPage from './components/ai-infra-guard/AIInfraGuardPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { ListPage } from './pages/ListPage'
 import { ReportDetailPage } from './pages/ReportDetailPage'
@@ -9,6 +10,7 @@ import { RunDetailPage } from './pages/RunDetailPage'
 const { Header, Sider, Content } = Layout
 
 const items = [
+  { key: '/', label: <Link to="/">AI Infra Guard</Link> },
   { key: '/dashboard', label: <Link to="/dashboard">仪表盘</Link> },
   { key: '/projects', label: <Link to="/projects">项目</Link> },
   { key: '/assets', label: <Link to="/assets">资产</Link> },
@@ -22,19 +24,19 @@ const items = [
 
 export default function App() {
   const location = useLocation()
-  const selectedKey = items.find((item) => location.pathname.startsWith(item.key))?.key ?? '/dashboard'
+  const selectedKey = items.find((item) => location.pathname === item.key || (item.key !== '/' && location.pathname.startsWith(item.key)))?.key ?? '/'
 
   return (
     <Layout style={{ minHeight: '100vh' }}>
       <Sider>
-        <div style={{ color: '#fff', padding: 16, fontWeight: 700 }}>AI Sec Platform</div>
+        <div style={{ color: '#fff', padding: 16, fontWeight: 700 }}>AI Infra Guard</div>
         <Menu theme="dark" mode="inline" selectedKeys={[selectedKey]} items={items} />
       </Sider>
       <Layout>
-        <Header style={{ background: '#fff', paddingInline: 16, fontWeight: 600 }}>AI安全评估平台</Header>
+        <Header style={{ background: '#fff', paddingInline: 16, fontWeight: 600 }}>AI 安全扫描平台</Header>
         <Content style={{ margin: 16 }}>
           <Routes>
-            <Route path="/" element={<DashboardPage />} />
+            <Route path="/" element={<AIInfraGuardPage />} />
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/projects" element={<ListPage title="项目管理" endpoint="/projects" />} />
             <Route path="/assets" element={<ListPage title="资产管理" endpoint="/assets" />} />

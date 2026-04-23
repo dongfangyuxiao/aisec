@@ -6,10 +6,10 @@ import { api } from '../services/api'
 
 const presets: Record<string, Record<string, unknown>> = {
   '/projects': { name: 'Demo Project', code: `project-${Date.now()}`, description: 'demo project' },
-  '/assets': { project_id: 1, name: 'Demo Asset', type: 'rag_system', endpoint: 'http://localhost', repo_url: '', image_ref: '', tags: '' },
-  '/datasets': { project_id: 1, name: 'Demo Dataset', type: 'prompt_attack', source: 'local', description: '', storage_ref: '' },
-  '/benchmarks': { project_id: 1, name: 'Demo Benchmark', category: 'prompt_injection', default_engine: 'promptfoo', description: '' },
-  '/test-plans': { project_id: 1, name: 'Demo Plan', description: '', asset_ids: '1', benchmark_ids: '1', engine_scope: 'promptfoo' },
+  '/assets': { project_id: 1, name: 'Demo Asset', type: 'rag_system', endpoint: 'http://localhost' },
+  '/datasets': { project_id: 1, name: 'Demo Dataset', type: 'prompt_attack', source: 'local' },
+  '/benchmarks': { project_id: 1, name: 'Demo Benchmark', category: 'prompt_injection', default_engine: 'promptfoo' },
+  '/test-plans': { project_id: 1, name: 'Demo Plan', asset_ids: '1', benchmark_ids: '1', engine_scope: 'promptfoo' },
 }
 
 function renderCreateForm(endpoint: string) {
@@ -103,15 +103,28 @@ export function ListPage({ title, endpoint }: { title: string; endpoint: string 
       setSubmitting(true)
       const values = await form.validateFields()
       const payload = { ...values }
+
+      // 清理空字符串，转换为 undefined
+      Object.keys(payload).forEach(key => {
+        if (payload[key] === '') {
+          delete payload[key]
+        }
+      })
+
       if (endpoint === '/test-plans') {
         payload.asset_ids = String(values.asset_ids).split(',').map((v) => Number(v.trim())).filter(Boolean)
         payload.benchmark_ids = String(values.benchmark_ids).split(',').map((v) => Number(v.trim())).filter(Boolean)
         payload.engine_scope = String(values.engine_scope).split(',').map((v) => v.trim()).filter(Boolean)
       }
+      console.log('Creating with payload:', payload)
+      console.log('Endpoint:', endpoint)
       await api.post(endpoint, payload)
       setOpen(false)
       form.setFieldsValue(initialValues)
       load()
+    } catch (error) {
+      console.error('Create failed:', error)
+      alert('创建失败: ' + (error.response?.data?.message || error.message))
     } finally {
       setSubmitting(false)
     }
